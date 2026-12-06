@@ -1,455 +1,55 @@
-
 import { useEffect, useState } from 'react'
 import './App.css'
-import GestionStock from './GestionStock'
+import { api, refreshCsrf } from './services/api'
+import { Icon, Loading, Alert } from './components/ui'
+import Login from './pages/Login'
+import Dashboard from './pages/Dashboard'
+import Produits from './pages/Produits'
+import Mouvements from './pages/Mouvements'
+import Administration from './pages/Administration'
 
-const formulaireVide = {
-  nom: '',
-  reference: '',
-  description: '',
-  prix: '',
-  quantite: '',
-  seuilAlerte: ''
-}
-
-function App() {
-  const [panneauStock, setPanneauStock] = useState(null)
-  const [operationStock, setOperationStock] = useState(false)
-  const [produits, setProduits] = useState([])
-  const [chargement, setChargement] = useState(true)
-  const [erreur, setErreur] = useState('')
-  const [message, setMessage] = useState('')
-  const [enregistrement, setEnregistrement] = useState(false)
-  const [suppressionId, setSuppressionId] = useState(null)
-  const [produitEnEdition, setProduitEnEdition] = useState(null)
-  const [nouveauProduit, setNouveauProduit] = useState({
-    ...formulaireVide
-  })
-
+const pages = { dashboard: 'Tableau de bord', produits: 'Produits', mouvements: 'Mouvements', administration: 'Administration' }
+export default function App() {
+  const [user, setUser] = useState(null)
+  const [ready, setReady] = useState(false)
+  const [error, setError] = useState('')
+  const [page, setPage] = useState(() => window.location.hash.slice(1) || 'dashboard')
+  const [revision, setRevision] = useState(0)
+  const [notice, setNotice] = useState('')
   useEffect(() => {
-    fetch('/api/produits')
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error('Erreur lors du chargement des produits')
-        }
-        return response.json()
-      })
-      .then(setProduits)
-      .catch((error) => setErreur(error.message))
-      .finally(() => setChargement(false))
+    let active = true
+    refreshCsrf().then(() => api('/api/auth/me')).then(u => { if (active) setUser(u) })
+      .catch(e => { if (active && e.status !== 401) setError(e.message) }).finally(() => { if (active) setReady(true) })
+    const navigate = () => setPage(window.location.hash.slice(1) || 'dashboard')
+    const expire = () => { setUser(null); setNotice(''); setError('Votre session a expiré. Reconnectez-vous.') }
+    window.addEventListener('hashchange', navigate)
+    window.addEventListener('session-expired', expire)
+    return () => { active = false; window.removeEventListener('hashchange', navigate); window.removeEventListener('session-expired', expire) }
   }, [])
-
-  const modifierChamp = (champ, valeur) => {
-    setNouveauProduit((actuel) => ({
-      ...actuel,
-      [champ]: valeur
-    }))
+  const changed = message => { setRevision(n => n + 1); setNotice(message) }
+  async function logout() {
+    try { await api('/api/auth/logout', { method: 'POST' }); setUser(null); await refreshCsrf() } catch (e) { setError(e.message) }
   }
-
-  const annulerModification = () => {
-    setProduitEnEdition(null)
-    setNouveauProduit({ ...formulaireVide })
-    setErreur('')
-    setMessage('')
-  }
-
-  const commencerModification = (produit) => {
-    setProduitEnEdition(produit.id)
-
-    setNouveauProduit({
-      nom: produit.nom ?? '',
-      reference: produit.reference ?? '',
-      description: produit.description ?? '',
-      prix: String(produit.prix ?? ''),
-      quantite: String(produit.quantite ?? ''),
-      seuilAlerte: String(produit.seuilAlerte ?? '')
-    })
-
-    setErreur('')
-    setMessage('')
-
-    window.scrollTo({
-      top: 0,
-      behavior: 'smooth'
-    })
-  }
-
-  const enregistrerProduit = async (e) => {
-    e.preventDefault()
-    setErreur('')
-    setMessage('')
-    setEnregistrement(true)
-
-    const modification = produitEnEdition !== null
-
-    const donnees = {
-      nom: nouveauProduit.nom.trim(),
-      reference: nouveauProduit.reference.trim(),
-      description: nouveauProduit.description.trim(),
-      prix: Number(nouveauProduit.prix),
-      quantite: Number(nouveauProduit.quantite),
-      seuilAlerte: Number(nouveauProduit.seuilAlerte)
-    }
-
-    try {
-      const url = modification
-        ? `/api/produits/${produitEnEdition}`
-        : '/api/produits'
-
-      const response = await fetch(url, {
-        method: modification ? 'PUT' : 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(donnees)
-      })
-
-      if (!response.ok) {
-        throw new Error(
-          response.status === 409
-            ? 'Cette référence existe déjà.'
-            : modification
-              ? 'Impossible de modifier le produit.'
-              : 'Impossible d’ajouter le produit.'
-        )
-      }
-
-      const produitEnregistre = await response.json()
-
-      if (modification) {
-        setProduits((actuels) =>
-          actuels.map((produit) =>
-            produit.id === produitEnEdition
-              ? produitEnregistre
-              : produit
-          )
-        )
-        setMessage('Produit modifié avec succès !')
-      } else {
-        setProduits((actuels) => [
-          ...actuels,
-          produitEnregistre
-        ])
-        setMessage('Produit ajouté avec succès !')
-      }
-
-      setProduitEnEdition(null)
-      setNouveauProduit({ ...formulaireVide })
-    } catch (error) {
-      setErreur(error.message)
-    } finally {
-      setEnregistrement(false)
-    }
-  }
-
-  const supprimerProduit = async (produit) => {
-    const confirmation = window.confirm(
-      `Voulez-vous vraiment supprimer "${produit.nom}" ?`
-    )
-
-    if (!confirmation) return
-
-    setErreur('')
-    setMessage('')
-    setSuppressionId(produit.id)
-
-    try {
-      const response = await fetch(
-        `/api/produits/${produit.id}`,
-        { method: 'DELETE' }
-      )
-
-      if (!response.ok) {
-        throw new Error('Impossible de supprimer le produit.')
-      }
-
-      setProduits((actuels) =>
-        actuels.filter((p) => p.id !== produit.id)
-      )
-
-      if (produitEnEdition === produit.id) {
-        setProduitEnEdition(null)
-        setNouveauProduit({ ...formulaireVide })
-      }
-
-      setMessage('Produit supprimé avec succès !')
-    } catch (error) {
-      setErreur(error.message)
-    } finally {
-      setSuppressionId(null)
-    }
-  }
-
-  const ouvrirStock = (produit, mode) => {
-    setPanneauStock({ produitId: produit.id, mode })
-    setErreur('')
-    setMessage('')
-  }
-
-  const actualiserStock = (produitActualise, confirmation) => {
-    setProduits((actuels) => actuels.map((produit) =>
-      produit.id === produitActualise.id ? produitActualise : produit
-    ))
-    if (produitEnEdition === produitActualise.id) {
-      setNouveauProduit((actuel) => ({ ...actuel, quantite: String(produitActualise.quantite) }))
-    }
-    setMessage(confirmation)
-    setPanneauStock(null)
-  }
-
-  const produitStock = produits.find((produit) => produit.id === panneauStock?.produitId)
-  const nombreProduits = produits.length
-
-  const produitsEnAlerte = produits.filter(
-    (produit) =>
-      produit.quantite <= produit.seuilAlerte
-  ).length
-
-  return (
-    <div>
-      <h1>Gestion des Stocks</h1>
-      <p>
-        Application de gestion des produits et des
-        mouvements de stock
-      </p>
-
-      <div className="statistiques">
-        <div className="statistique">
-          <span>Produits enregistrés</span>
-          <strong>{nombreProduits}</strong>
-        </div>
-
-        <div className="statistique">
-          <span>Produits en alerte</span>
-          <strong>{produitsEnAlerte}</strong>
-        </div>
-      </div>
-
-      <h2>
-        {produitEnEdition !== null
-          ? 'Modifier un produit'
-          : 'Ajouter un produit'}
-      </h2>
-
-      <form onSubmit={enregistrerProduit}>
-        <input
-          type="text"
-          aria-label="Nom du produit"
-          placeholder="Nom du produit"
-          value={nouveauProduit.nom}
-          onChange={(e) =>
-            modifierChamp('nom', e.target.value)
-          }
-          required
-        />
-
-        <input
-          type="text"
-          aria-label="Référence"
-          placeholder="Référence"
-          value={nouveauProduit.reference}
-          onChange={(e) =>
-            modifierChamp('reference', e.target.value)
-          }
-          required
-        />
-
-        <input
-          type="text"
-          aria-label="Description"
-          placeholder="Description (facultative)"
-          value={nouveauProduit.description}
-          onChange={(e) =>
-            modifierChamp('description', e.target.value)
-          }
-          maxLength={1000}
-        />
-
-        <input
-          type="number"
-          aria-label="Prix"
-          placeholder="Prix"
-          min="0"
-          step="0.01"
-          value={nouveauProduit.prix}
-          onChange={(e) =>
-            modifierChamp('prix', e.target.value)
-          }
-          required
-        />
-
-        <input
-          type="number"
-          aria-label="Quantité"
-          placeholder="Quantité"
-          min="0"
-          step="1"
-          value={nouveauProduit.quantite}
-          onChange={(e) =>
-            modifierChamp('quantite', e.target.value)
-          }
-          required
-        />
-
-        <input
-          type="number"
-          aria-label="Seuil d'alerte"
-          placeholder="Seuil d'alerte"
-          min="0"
-          step="1"
-          value={nouveauProduit.seuilAlerte}
-          onChange={(e) =>
-            modifierChamp('seuilAlerte', e.target.value)
-          }
-          required
-        />
-
-        <button type="submit" disabled={enregistrement || operationStock}>
-          {enregistrement
-            ? 'Enregistrement...'
-            : produitEnEdition !== null
-              ? 'Enregistrer les modifications'
-              : 'Ajouter le produit'}
-        </button>
-
-        {produitEnEdition !== null && (
-          <button
-            type="button"
-            className="bouton-annuler"
-            onClick={annulerModification}
-            disabled={enregistrement || operationStock}
-          >
-            Annuler
-          </button>
-        )}
-      </form>
-
-      {message && (
-        <p className="message-succes" role="status">
-          {message}
-        </p>
-      )}
-
-      {erreur && (
-        <p className="message-erreur" role="alert">
-          {erreur}
-        </p>
-      )}
-
-      {produitStock && (
-        <GestionStock key={`${produitStock.id}-${panneauStock.mode}`}
-          produit={produitStock} mode={panneauStock.mode}
-          indisponible={enregistrement || suppressionId !== null}
-          onFermer={() => setPanneauStock(null)}
-          onProduitActualise={actualiserStock} onOccupation={setOperationStock} />
-      )}
-      <h2>Liste des produits</h2>
-
-      {chargement && <p>Chargement des produits...</p>}
-
-      {!chargement && (
-        <div className="tableau-conteneur">
-          <table>
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Nom</th>
-                <th>Référence</th>
-                <th>Prix</th>
-                <th>Quantité</th>
-                <th>Seuil d'alerte</th>
-                <th>Statut</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {produits.map((produit) => {
-                const enAlerte =
-                  produit.quantite <= produit.seuilAlerte
-
-                return (
-                  <tr key={produit.id}>
-                    <td>{produit.id}</td>
-                    <td>{produit.nom}</td>
-                    <td>{produit.reference}</td>
-                    <td>{produit.prix}</td>
-                    <td>{produit.quantite}</td>
-                    <td>{produit.seuilAlerte}</td>
-
-                    <td>
-                      <span
-                        className={
-                          enAlerte
-                            ? 'badge-alerte'
-                            : 'badge-normal'
-                        }
-                      >
-                        {enAlerte
-                          ? 'Stock faible'
-                          : 'Disponible'}
-                      </span>
-                    </td>
-
-                    <td>
-                      <div className="actions">
-                        <button type="button" className="bouton-entree"
-                          onClick={() => ouvrirStock(produit, 'ENTREE')}
-                          disabled={enregistrement || operationStock || suppressionId !== null}>
-                          Entrée de stock
-                        </button>
-                        <button type="button" className="bouton-sortie"
-                          onClick={() => ouvrirStock(produit, 'SORTIE')}
-                          disabled={enregistrement || operationStock || suppressionId !== null}>
-                          Sortie de stock
-                        </button>
-                        <button type="button" className="bouton-modifier"
-                          onClick={() => ouvrirStock(produit, 'HISTORIQUE')}
-                          disabled={enregistrement || operationStock || suppressionId !== null}>
-                          Historique
-                        </button>
-                        <button
-                          type="button"
-                          className="bouton-modifier"
-                          onClick={() =>
-                            commencerModification(produit)
-                          }
-                          disabled={enregistrement || operationStock || suppressionId !== null}
-                        >
-                          Modifier
-                        </button>
-
-                        <button
-                          type="button"
-                          className="bouton-supprimer"
-                          onClick={() =>
-                            supprimerProduit(produit)
-                          }
-                          disabled={enregistrement || operationStock || suppressionId !== null}
-                        >
-                          {suppressionId === produit.id
-                            ? 'Suppression...'
-                            : 'Supprimer'}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                )
-              })}
-
-              {produits.length === 0 && (
-                <tr>
-                  <td colSpan="8">
-                    Aucun produit enregistré.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  )
+  if (!ready) return <main className="session-loading"><Loading /></main>
+  if (!user) return <><Alert>{error}</Alert><Login onLogin={u => { setUser(u); setError('') }} /></>
+  const activePage = pages[page] ? page : 'dashboard'
+  return <div className="app-shell"><a className="skip-link" href="#contenu" onClick={e => { e.preventDefault(); document.getElementById('contenu')?.focus() }}>Aller au contenu</a>
+    <aside className="sidebar"><a className="brand" href="#dashboard"><span className="brand-mark"><Icon name="stock" size={25} /></span>Stock<span className="brand-light">Pilot</span></a>
+      <span className="nav-label">ESPACE DE TRAVAIL</span><nav aria-label="Navigation principale">{Object.entries(pages).filter(([key]) => key !== 'administration' || user.role === 'ADMIN').map(([key, label]) =>
+        <a key={key} href={'#' + key} className={activePage === key ? 'nav-link active' : 'nav-link'} aria-current={activePage === key ? 'page' : undefined}><Icon name={key === 'produits' ? 'stock' : key === 'administration' ? 'users' : key} />{label}</a>)}</nav>
+      <div className="sidebar-bottom"><div className="user-card"><span className="avatar">{user.username.slice(0, 2).toUpperCase()}</span><div><strong>{user.username}</strong><small>{user.role === 'ADMIN' ? 'Administrateur' : user.role === 'LECTEUR' ? 'Lecture seule' : 'Gestionnaire'}</small></div></div>
+        <button className="logout-button" onClick={logout}><Icon name="logout" size={18} />Se déconnecter</button></div>
+    </aside>
+    <div className="main-shell"><header className="topbar"><span>Votre espace de gestion</span><span className="workspace-tag"><i className="dot teal" />Session sécurisée</span></header>
+      <main id="contenu" tabIndex="-1"><div className="page-heading"><div><span className="eyebrow">VUE D’ENSEMBLE / {pages[activePage].toUpperCase()}</span><h1>{pages[activePage]}</h1><p>{activePage === 'dashboard' ? 'Gardez une longueur d’avance sur vos stocks.' : activePage === 'produits' ? 'Un catalogue organisé, un stock maîtrisé.' : activePage === 'administration' ? 'Les bonnes permissions pour chaque collaborateur.' : 'Chaque opération, en toute transparence.'}</p></div>
+        <button className="button secondary compact" onClick={() => setRevision(n => n + 1)}>Actualiser</button></div>
+        {notice && <div className="alert success notice" role="status">{notice}<button className="icon-button" aria-label="Masquer la notification" onClick={() => setNotice('')}><Icon name="close" size={16} /></button></div>}
+        <Alert>{error}</Alert>
+        {activePage === 'dashboard' && <Dashboard revision={revision} />}
+        {activePage === 'produits' && <Produits user={user} revision={revision} onChange={changed} />}
+        {activePage === 'mouvements' && <Mouvements revision={revision} />}
+        {activePage === 'administration' && (user.role === 'ADMIN' ? <Administration revision={revision} onChange={changed} user={user} /> : <Alert>Accès réservé aux administrateurs.</Alert>)}
+        <footer className="app-footer"><span>StockPilot · Gestion des stocks</span><span>Des données fiables, des opérations tracées.</span></footer>
+      </main></div>
+  </div>
 }
-
-export default App

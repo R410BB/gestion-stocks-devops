@@ -36,7 +36,7 @@ class ProduitServiceTest {
     void enregistrerSortieStock_stockSuffisant_quantiteDiminuee(int quantite) {
         Produit produit = new Produit();
         produit.setQuantite(10);
-        when(produitRepository.findById(1L)).thenReturn(Optional.of(produit));
+        when(produitRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(produit));
         when(produitRepository.save(produit)).thenReturn(produit);
 
         Produit resultat = produitService.enregistrerSortieStock(1L, quantite);
@@ -69,7 +69,7 @@ class ProduitServiceTest {
     void enregistrerSortieStock_stockInsuffisant_aucuneModification(int stock) {
         Produit produit = new Produit();
         produit.setQuantite(stock);
-        when(produitRepository.findById(1L)).thenReturn(Optional.of(produit));
+        when(produitRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(produit));
 
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
                 () -> produitService.enregistrerSortieStock(1L, 4));
@@ -82,7 +82,7 @@ class ProduitServiceTest {
 
     @Test
     void enregistrerSortieStock_produitIntrouvable_exceptionLevee() {
-        when(produitRepository.findById(1L)).thenReturn(Optional.empty());
+        when(produitRepository.findByIdForUpdate(1L)).thenReturn(Optional.empty());
 
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
                 () -> produitService.enregistrerSortieStock(1L, 4));

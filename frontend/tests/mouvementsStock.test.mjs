@@ -1,7 +1,13 @@
-import { afterEach, test, mock } from 'node:test'
+import { refreshCsrf } from '../src/services/api.js'
+import { beforeEach, afterEach, test, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { enregistrerMouvement, obtenirMouvements } from '../src/services/mouvementsStock.js'
 
+beforeEach(async () => {
+  mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ token: 'test', headerName: 'X-CSRF-TOKEN' })))
+  await refreshCsrf()
+  mock.restoreAll()
+})
 afterEach(() => mock.restoreAll())
 
 for (const [type, chemin] of [['ENTREE', 'entree-stock'], ['SORTIE', 'sortie-stock']]) {
@@ -12,7 +18,7 @@ for (const [type, chemin] of [['ENTREE', 'entree-stock'], ['SORTIE', 'sortie-sto
     const [url, options] = requete.mock.calls[0].arguments
     assert.equal(url, `/api/produits/7/${chemin}`)
     assert.equal(options.method, 'PATCH')
-    assert.equal(options.headers['Content-Type'], 'application/json')
+    assert.equal(new Headers(options.headers).get('Content-Type'), 'application/json')
     assert.deepEqual(JSON.parse(options.body), { quantite: 4 })
   })
 }

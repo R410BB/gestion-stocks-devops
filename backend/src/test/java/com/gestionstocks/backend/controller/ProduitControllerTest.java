@@ -19,7 +19,7 @@ class ProduitControllerTest {
     @BeforeEach
     void initialiser() {
         service = mock(ProduitService.class);
-        mvc = MockMvcBuilders.standaloneSetup(new ProduitController(service))
+        mvc = MockMvcBuilders.standaloneSetup(new ProduitController(service, mock(com.gestionstocks.backend.service.ConsultationService.class)))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 
@@ -28,19 +28,19 @@ class ProduitControllerTest {
         Produit produit = new Produit();
         produit.setId(1L);
         produit.setQuantite(6);
-        when(service.enregistrerSortieStock(1L, 4)).thenReturn(produit);
+        when(service.mouvementDto(1L, 4, false, null)).thenReturn(com.gestionstocks.backend.dto.ProduitDto.of(produit));
 
         mvc.perform(patch("/api/produits/1/sortie-stock")
                 .contentType("application/json").content("{\"quantite\":4}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.quantite").value(6));
-        verify(service).enregistrerSortieStock(1L, 4);
+        verify(service).mouvementDto(1L, 4, false, null);
     }
 
     @Test
     void sortieStock_stockInsuffisant_retourneConflit() throws Exception {
-        when(service.enregistrerSortieStock(1L, 4))
-                .thenThrow(new IllegalArgumentException("Stock insuffisant pour effectuer cette sortie"));
+        when(service.mouvementDto(1L, 4, false, null))
+                .thenThrow(com.gestionstocks.backend.exception.MetierException.conflit("Stock insuffisant pour effectuer cette sortie"));
 
         mvc.perform(patch("/api/produits/1/sortie-stock")
                 .contentType("application/json").content("{\"quantite\":4}"))
@@ -49,20 +49,17 @@ class ProduitControllerTest {
     }
 
     @Test
-    void sortieStock_quantiteAbsente_retourneConflit() throws Exception {
-        when(service.enregistrerSortieStock(1L, null))
-                .thenThrow(new IllegalArgumentException("La quantite retiree doit etre superieure a zero"));
-
+    void sortieStock_quantiteAbsente_retourne400() throws Exception {
         mvc.perform(patch("/api/produits/1/sortie-stock")
                 .contentType("application/json").content("{}"))
-                .andExpect(status().isConflict());
-        verify(service).enregistrerSortieStock(1L, null);
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(service);
     }
 
     @Test
     void sortieStock_produitIntrouvable_retourne404() throws Exception {
-        when(service.enregistrerSortieStock(1L, 4))
-                .thenThrow(new IllegalArgumentException("Produit introuvable avec l'identifiant : 1"));
+        when(service.mouvementDto(1L, 4, false, null))
+                .thenThrow(com.gestionstocks.backend.exception.MetierException.absent("Produit introuvable avec l'identifiant : 1"));
 
         mvc.perform(patch("/api/produits/1/sortie-stock")
                 .contentType("application/json").content("{\"quantite\":4}"))
@@ -103,7 +100,7 @@ class ProduitControllerTest {
     @Test
     void historiqueProduitAbsent_retourne404() throws Exception {
         when(service.obtenirMouvements(1L)).thenThrow(
-                new IllegalArgumentException("Produit introuvable avec l'identifiant : 1"));
+                com.gestionstocks.backend.exception.MetierException.absent("Produit introuvable avec l'identifiant : 1"));
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                 .get("/api/produits/1/mouvements"))
                 .andExpect(status().isNotFound())

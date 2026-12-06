@@ -1,0 +1,36 @@
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.dump
+*.backup
+backups/
+.local/
+**/node_modules/
+**/target/
+**/dist/
+**/coverage/
+**/test-results/
+**/playwright-report/
+
+# Caches des outils Python
+**/__pycache__/
+*.py[cod]
+
+# Secrets et sauvegardes, quel que soit leur emplacement
+credentials.json
+credentials.*.json
+*.env
+*.env.*
+!.env.example
+*.p12
+*.pfx
+*.sql.gz
+*.sql.zip
+*.dump.*
+*.backup.*
+*.pgdump
+pgdata/
+postgres-data/
+*.log

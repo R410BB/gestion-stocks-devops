@@ -30,9 +30,9 @@ class MouvementStockServiceTest {
     void entree_enregistreUnMouvementEtAugmenteLeStock() {
         Produit produit = new Produit();
         produit.setQuantite(10);
-        when(produits.findById(1L)).thenReturn(Optional.of(produit));
+        when(produits.findByIdForUpdate(1L)).thenReturn(Optional.of(produit));
         when(produits.save(produit)).thenReturn(produit);
-        LocalDateTime avant = LocalDateTime.now();
+        LocalDateTime avant = LocalDateTime.now(java.time.ZoneOffset.UTC);
 
         assertSame(produit, service.enregistrerEntreeStock(1L, 5));
 
@@ -46,7 +46,7 @@ class MouvementStockServiceTest {
         assertEquals(TypeMouvement.ENTREE, mouvement.getType());
         assertEquals(5, mouvement.getQuantite());
         assertFalse(mouvement.getDateHeure().isBefore(avant));
-        assertFalse(mouvement.getDateHeure().isAfter(LocalDateTime.now()));
+        assertFalse(mouvement.getDateHeure().isAfter(LocalDateTime.now(java.time.ZoneOffset.UTC)));
     }
 
     @ParameterizedTest
@@ -59,7 +59,7 @@ class MouvementStockServiceTest {
 
     @Test
     void entreeProduitAbsent_aucunMouvement() {
-        when(produits.findById(1L)).thenReturn(Optional.empty());
+        when(produits.findByIdForUpdate(1L)).thenReturn(Optional.empty());
         assertThrows(IllegalArgumentException.class, () -> service.enregistrerEntreeStock(1L, 1));
         verifyNoInteractions(mouvements);
         verify(produits, never()).save(any());
@@ -69,7 +69,7 @@ class MouvementStockServiceTest {
     void entreeDebordement_aucuneModificationNiMouvement() {
         Produit produit = new Produit();
         produit.setQuantite(Integer.MAX_VALUE);
-        when(produits.findById(1L)).thenReturn(Optional.of(produit));
+        when(produits.findByIdForUpdate(1L)).thenReturn(Optional.of(produit));
         assertThrows(ArithmeticException.class, () -> service.enregistrerEntreeStock(1L, 1));
         assertEquals(Integer.MAX_VALUE, produit.getQuantite());
         verifyNoInteractions(mouvements);
@@ -80,7 +80,7 @@ class MouvementStockServiceTest {
     void historique_retourneDesDtoDansOrdreDuRepository() {
         Produit produit = new Produit();
         produit.setId(1L);
-        LocalDateTime maintenant = LocalDateTime.now();
+        LocalDateTime maintenant = LocalDateTime.now(java.time.ZoneOffset.UTC);
         when(produits.findById(1L)).thenReturn(Optional.of(produit));
         when(mouvements.findByProduitIdOrderByDateHeureDescIdDesc(1L)).thenReturn(List.of(
                 new MouvementStock(produit, TypeMouvement.SORTIE, 4, maintenant),
@@ -113,7 +113,7 @@ class MouvementStockServiceTest {
     void echecMouvement_declencheRollbackDeLaTransaction(boolean entree) {
         Produit produit = new Produit();
         produit.setQuantite(10);
-        when(produits.findById(1L)).thenReturn(Optional.of(produit));
+        when(produits.findByIdForUpdate(1L)).thenReturn(Optional.of(produit));
         when(produits.save(produit)).thenReturn(produit);
         when(mouvements.save(any())).thenThrow(new IllegalStateException("Echec enregistrement"));
         PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
