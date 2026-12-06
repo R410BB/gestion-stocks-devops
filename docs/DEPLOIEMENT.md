@@ -6,6 +6,14 @@ Le workflow Validation compile et teste le backend sur PostgreSQL Testcontainers
 
 Les images sont nommées ghcr.io/<organisation>/<depot>-backend:sha-<commit> et frontend:sha-<commit>. Un push ou une pull request déclenche uniquement la validation CI ; la publication reste manuelle. Aucun déploiement distant n'est configuré vers un hôte implicite.
 
+La publication est réservée à `main`, après la validation complète et l'approbation de l'environnement `publication`. Le propriétaire peut approuver sa propre exécution ; son accès administrateur reste conservé. Les protections de `main` exigent les six jobs CI et interdisent force push et suppression, avec possibilité de dérogation administrateur.
+
+Chaque image reçoit un tag `sha-<commit-complet>`, un tag `run-<numero-publication>-<tentative>` et les labels OCI source/révision. Aucun tag `latest` n'est publié. Pour un déploiement strictement reproductible, privilégier le digest `sha256` consigné dans le résumé du workflow.
+
+Les nouveaux packages GHCR restent privés. Le workflow refuse un package existant public et vérifie après publication la visibilité privée, le refus du téléchargement anonyme et le téléchargement authentifié des deux images par digest. Il démarre ensuite ces images sans reconstruction dans un projet Compose neuf `stockpilot-publication-<run>-<tentative>`, sur une base de test dédiée au runner, et vérifie frontend, connexion, rôle administrateur, dashboard et déconnexion. Il arrête cette pile après le contrôle ; aucune base locale ni aucun hébergement externe n'est concerné. L'artefact `publication-verification` contient uniquement le résultat sans secret.
+
+Le jeton temporaire `GITHUB_TOKEN` possède `packages: write` uniquement dans le job de publication ; les permissions par défaut du dépôt restent en lecture. Pour télécharger localement un package privé, utiliser un PAT classique doté de `read:packages`, saisir ce PAT à l'invite de `docker login ghcr.io -u R410BB`, puis utiliser `docker pull <image>@<digest>`. Ne jamais placer ce PAT dans Git, une commande enregistrée ou une conversation. Les identifiants Git existants peuvent ne pas inclure ce droit de lecture des packages.
+
 ## Première mise en service
 
 1. Choisir explicitement l'hôte, le domaine, le stockage et la politique de sauvegarde.

@@ -8,13 +8,16 @@ on:
         type: string
 permissions:
   contents: read
+concurrency:
+  group: ghcr-publication
+  cancel-in-progress: false
 jobs:
   validation:
-    if: inputs.confirmation == 'PUBLIER'
+    if: inputs.confirmation == 'PUBLIER' && github.ref == 'refs/heads/main'
     uses: ./.github/workflows/ci.yml
   publish:
     needs: validation
-    if: inputs.confirmation == 'PUBLIER'
+    if: inputs.confirmation == 'PUBLIER' && github.ref == 'refs/heads/main'
     environment: publication
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -38,6 +41,10 @@ jobs:
         id: images
         shell: bash
         run: echo "prefix=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - name: Verifier que les packages existants sont prives
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/verify-publication.py --preflight
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -45,12 +52,36 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
+        id: backend
         with:
           context: backend
           push: true
-          tags: ${{ steps.images.outputs.prefix }}-backend:sha-${{ github.sha }}
+          tags: |
+            ${{ steps.images.outputs.prefix }}-backend:sha-${{ github.sha }}
+            ${{ steps.images.outputs.prefix }}-backend:run-${{ github.run_number }}-${{ github.run_attempt }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
       - uses: docker/build-push-action@v6
+        id: frontend
         with:
           context: frontend
           push: true
-          tags: ${{ steps.images.outputs.prefix }}-frontend:sha-${{ github.sha }}
+          tags: |
+            ${{ steps.images.outputs.prefix }}-frontend:sha-${{ github.sha }}
+            ${{ steps.images.outputs.prefix }}-frontend:run-${{ github.run_number }}-${{ github.run_attempt }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+      - name: Verifier visibilite, telechargement et demarrage des images publiees
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BACKEND_DIGEST: ${{ steps.backend.outputs.digest }}
+          FRONTEND_DIGEST: ${{ steps.frontend.outputs.digest }}
+        run: python scripts/verify-publication.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: publication-verification
+          path: .local/publication-check/result.json
+          include-hidden-files: true
+          if-no-files-found: error
