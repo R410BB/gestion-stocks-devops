@@ -41,7 +41,7 @@ jobs:
         id: images
         shell: bash
         run: echo "prefix=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
-      - name: Verifier que les packages existants sont prives
+      - name: Exiger les deux packages prives prealablement provisionnes
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python scripts/verify-publication.py --preflight
@@ -60,7 +60,7 @@ jobs:
             ${{ steps.images.outputs.prefix }}-backend:sha-${{ github.sha }}
             ${{ steps.images.outputs.prefix }}-backend:run-${{ github.run_number }}-${{ github.run_attempt }}
           labels: |
-            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.url=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
       - uses: docker/build-push-action@v6
         id: frontend
@@ -71,7 +71,7 @@ jobs:
             ${{ steps.images.outputs.prefix }}-frontend:sha-${{ github.sha }}
             ${{ steps.images.outputs.prefix }}-frontend:run-${{ github.run_number }}-${{ github.run_attempt }}
           labels: |
-            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.url=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
       - name: Verifier visibilite, telechargement et demarrage des images publiees
         env:
