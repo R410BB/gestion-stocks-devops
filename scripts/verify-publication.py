@@ -102,6 +102,8 @@ def main():
     def compose(*arguments):
         return subprocess.run(command + list(arguments), cwd=ROOT, env=environment, check=True)
     try:
+        # A fresh publication runner need not have the PostgreSQL test image cached.
+        compose("pull", "postgres")
         compose("up", "-d", "--no-build", "--pull", "never", "--wait", "--wait-timeout", "600")
         opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         base = "http://127.0.0.1:18082"
