@@ -2,6 +2,7 @@
 package com.gestionstocks.backend.controller;
 
 import com.gestionstocks.backend.entity.Produit;
+import com.gestionstocks.backend.dto.MouvementStockDto;
 import com.gestionstocks.backend.service.ProduitService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -46,5 +47,28 @@ public class ProduitController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void supprimerProduit(@PathVariable Long id) {
         produitService.supprimerProduit(id);
+    }
+
+    @GetMapping("/{id}/mouvements")
+    public List<MouvementStockDto> obtenirMouvements(@PathVariable Long id) {
+        return produitService.obtenirMouvements(id);
+    }
+
+    @PatchMapping("/{id}/sortie-stock")
+    public Produit enregistrerSortieStock(
+            @PathVariable Long id,
+            @RequestBody java.util.Map<String, Integer> donnees) {
+
+        Integer quantite = donnees.get("quantite");
+        return produitService.enregistrerSortieStock(id, quantite);
+    }
+
+    @PatchMapping("/{id}/entree-stock")
+    public Produit enregistrerEntreeStock(
+            @PathVariable Long id,
+            @RequestBody java.util.Map<String, Integer> donnees) {
+
+        Integer quantite = donnees.get("quantite");
+        return produitService.enregistrerEntreeStock(id, quantite);
     }
 }

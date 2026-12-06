@@ -353,3 +353,84 @@ form .bouton-annuler:hover:not(:disabled) {
     grid-template-columns: 1fr;
   }
 }
+
+/* Mouvements de stock */
+.actions {
+  flex-wrap: wrap;
+}
+
+.bouton-entree {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.bouton-entree:hover:not(:disabled) {
+  background: #bbf7d0;
+}
+
+.bouton-sortie {
+  background: #ffedd5;
+  color: #9a3412;
+}
+
+.bouton-sortie:hover:not(:disabled) {
+  background: #fed7aa;
+}
+
+.panneau-stock {
+  margin: 32px 0;
+  padding: 24px;
+  border: 1px solid #dbe4ef;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 10px 35px rgba(23, 54, 93, 0.06);
+}
+
+.entete-stock {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.entete-stock h2 {
+  margin-bottom: 0;
+  overflow-wrap: anywhere;
+}
+
+.entete-stock .bouton-annuler {
+  background: #e2e8f0;
+  color: #17365d;
+}
+
+.formulaire-stock {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 520px;
+  padding: 20px;
+  box-shadow: none;
+}
+
+.formulaire-stock label {
+  font-weight: 600;
+}
+
+.formulaire-stock .message-erreur {
+  margin: 0;
+}
+
+.historique-stock table {
+  min-width: 480px;
+}
+
+.historique-stock caption {
+  text-align: left;
+  padding: 12px;
+  color: #64748b;
+}
+
+@media (max-width: 600px) {
+  .panneau-stock {
+    padding: 16px;
+  }
+}

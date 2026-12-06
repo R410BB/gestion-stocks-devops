@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from 'react'
 import './App.css'
+import GestionStock from './GestionStock'
 
 const formulaireVide = {
   nom: '',
@@ -12,6 +13,8 @@ const formulaireVide = {
 }
 
 function App() {
+  const [panneauStock, setPanneauStock] = useState(null)
+  const [operationStock, setOperationStock] = useState(false)
   const [produits, setProduits] = useState([])
   const [chargement, setChargement] = useState(true)
   const [erreur, setErreur] = useState('')
@@ -177,6 +180,24 @@ function App() {
     }
   }
 
+  const ouvrirStock = (produit, mode) => {
+    setPanneauStock({ produitId: produit.id, mode })
+    setErreur('')
+    setMessage('')
+  }
+
+  const actualiserStock = (produitActualise, confirmation) => {
+    setProduits((actuels) => actuels.map((produit) =>
+      produit.id === produitActualise.id ? produitActualise : produit
+    ))
+    if (produitEnEdition === produitActualise.id) {
+      setNouveauProduit((actuel) => ({ ...actuel, quantite: String(produitActualise.quantite) }))
+    }
+    setMessage(confirmation)
+    setPanneauStock(null)
+  }
+
+  const produitStock = produits.find((produit) => produit.id === panneauStock?.produitId)
   const nombreProduits = produits.length
 
   const produitsEnAlerte = produits.filter(
@@ -283,7 +304,7 @@ function App() {
           required
         />
 
-        <button type="submit" disabled={enregistrement}>
+        <button type="submit" disabled={enregistrement || operationStock}>
           {enregistrement
             ? 'Enregistrement...'
             : produitEnEdition !== null
@@ -296,7 +317,7 @@ function App() {
             type="button"
             className="bouton-annuler"
             onClick={annulerModification}
-            disabled={enregistrement}
+            disabled={enregistrement || operationStock}
           >
             Annuler
           </button>
@@ -315,6 +336,13 @@ function App() {
         </p>
       )}
 
+      {produitStock && (
+        <GestionStock key={`${produitStock.id}-${panneauStock.mode}`}
+          produit={produitStock} mode={panneauStock.mode}
+          indisponible={enregistrement || suppressionId !== null}
+          onFermer={() => setPanneauStock(null)}
+          onProduitActualise={actualiserStock} onOccupation={setOperationStock} />
+      )}
       <h2>Liste des produits</h2>
 
       {chargement && <p>Chargement des produits...</p>}
@@ -365,13 +393,28 @@ function App() {
 
                     <td>
                       <div className="actions">
+                        <button type="button" className="bouton-entree"
+                          onClick={() => ouvrirStock(produit, 'ENTREE')}
+                          disabled={enregistrement || operationStock || suppressionId !== null}>
+                          Entrée de stock
+                        </button>
+                        <button type="button" className="bouton-sortie"
+                          onClick={() => ouvrirStock(produit, 'SORTIE')}
+                          disabled={enregistrement || operationStock || suppressionId !== null}>
+                          Sortie de stock
+                        </button>
+                        <button type="button" className="bouton-modifier"
+                          onClick={() => ouvrirStock(produit, 'HISTORIQUE')}
+                          disabled={enregistrement || operationStock || suppressionId !== null}>
+                          Historique
+                        </button>
                         <button
                           type="button"
                           className="bouton-modifier"
                           onClick={() =>
                             commencerModification(produit)
                           }
-                          disabled={enregistrement || suppressionId !== null}
+                          disabled={enregistrement || operationStock || suppressionId !== null}
                         >
                           Modifier
                         </button>
@@ -382,7 +425,7 @@ function App() {
                           onClick={() =>
                             supprimerProduit(produit)
                           }
-                          disabled={enregistrement || suppressionId !== null}
+                          disabled={enregistrement || operationStock || suppressionId !== null}
                         >
                           {suppressionId === produit.id
                             ? 'Suppression...'
