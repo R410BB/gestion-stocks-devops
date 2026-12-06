@@ -68,7 +68,8 @@ def main():
     require(os.environ.get("GITHUB_ACTIONS") == "true", "Reserved for isolated GitHub Actions runners")
     metadata = {service: package_visibility(repository, service) for service in ("backend", "frontend")}
     if args.preflight:
-        print("Registry preflight passed: packages absent or private.")
+        require(all(metadata.values()), "Private packages must be provisioned and verified before application publication")
+        print("Registry preflight passed: both packages already exist and are private.")
         return
     require(all(metadata.values()), "Published package metadata missing")
     images = {}
