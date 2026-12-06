@@ -1,0 +1,15 @@
+# À utiliser exclusivement par scripts/demo.py avec le projet stockpilot-demo.
+services:
+  postgres:
+    environment:
+      STOCKPILOT_ENVIRONMENT: demonstration
+    labels:
+      io.stockpilot.environment: demonstration
+  backend:
+    environment:
+      SERVER_SERVLET_SESSION_COOKIE_NAME: STOCKPILOT_DEMO_SESSION
+    labels:
+      io.stockpilot.environment: demonstration
+  frontend:
+    labels:
+      io.stockpilot.environment: demonstration
