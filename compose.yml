@@ -1,0 +1,49 @@
+name: stockpilot
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-stockpilot}
+      POSTGRES_USER: ${DB_USERNAME:-stocks_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Définir DB_PASSWORD dans .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks: [database]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    restart: unless-stopped
+  backend:
+    image: ${BACKEND_IMAGE:-stockpilot-backend:local}
+    build: ./backend
+    environment:
+      SPRING_PROFILES_ACTIVE: ${APP_PROFILE:-prod}
+      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-stockpilot}
+      DB_USERNAME: ${DB_USERNAME:-stocks_user}
+      DB_PASSWORD: ${DB_PASSWORD:?Définir DB_PASSWORD}
+      BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      API_DOCS_ENABLED: ${API_DOCS_ENABLED:-false}
+    networks: [database, application]
+    depends_on:
+      postgres: {condition: service_healthy}
+    restart: unless-stopped
+    stop_grace_period: 30s
+    security_opt: ["no-new-privileges:true"]
+  frontend:
+    image: ${FRONTEND_IMAGE:-stockpilot-frontend:local}
+    build: ./frontend
+    ports: ["127.0.0.1:${APP_PORT:-8080}:8080"]
+    networks: [application]
+    depends_on:
+      backend: {condition: service_healthy}
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+networks:
+  database:
+    internal: true
+  application:
+volumes:
+  postgres_data:

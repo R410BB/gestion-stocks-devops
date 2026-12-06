@@ -1,16 +1,17 @@
-# React + Vite
+# Frontend StockPilot
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Interface React en français : connexion, tableau de bord, produits, catégories, mouvements et administration.
 
-Currently, two official plugins are available:
+Voir le [README du projet](../README.md) pour les variables, les rôles, la base de données et Docker.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```sh
+npm ci
+npm run dev
+npm run lint
+npm test
+npm run build
+```
 
-## React Compiler
+Le serveur Vite transmet les appels /api au backend local sur le port 8081. En production, Nginx sert le build et assure ce proxy sur la même origine. Les mots de passe et les cookies de session ne sont pas stockés dans localStorage.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Pour les parcours navigateur : démarrer `python scripts/validation.py up` depuis la racine, installer Chromium avec `npx playwright install chromium`, puis lancer `npm run test:e2e`. Les tests utilisent uniquement la base de validation séparée.
