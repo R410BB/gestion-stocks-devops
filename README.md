@@ -175,7 +175,7 @@ Ces tests créent leurs propres produits de validation dans la base séparée, p
 ## CI/CD
 
 - Validation : audit des secrets et des workflows, tests des garde-fous Python, Maven verify avec PostgreSQL Testcontainers et JaCoCo ; npm ci/lint/test/build/audit ; construction et scan Trivy des images.
-- Publication GHCR : workflow manuel avec confirmation PUBLIER et environnement publication à protéger.
+- Publication GHCR privée : workflow manuel avec confirmation PUBLIER, environnement publication protégé et secret GHCR_PUBLISH_TOKEN ; vérification de visibilité, téléchargement et démarrage isolé des images publiées.
 - Aucun déploiement externe automatique vers un hôte non défini.
 
 Voir [déploiement et rollback](docs/DEPLOIEMENT.md), [migration et sauvegarde](docs/MIGRATION.md), et le [rapport d'implémentation](docs/RAPPORT_IMPLEMENTATION.md) pour les résultats réellement exécutés.

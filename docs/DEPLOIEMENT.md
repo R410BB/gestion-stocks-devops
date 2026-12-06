@@ -12,7 +12,9 @@ Chaque image reçoit un tag `sha-<commit-complet>`, un tag `run-<numero-publicat
 
 La publication exige désormais que les deux packages existent déjà et que leur visibilité privée soit vérifiée par l'API avant tout envoi applicatif ; un package absent ou public bloque le workflow. La visibilité par défaut à la création n'est pas une garantie suffisante. Le workflow vérifie après publication la visibilité privée, le refus du téléchargement anonyme et le téléchargement authentifié des deux images par digest. Il démarre ensuite ces images sans reconstruction dans un projet Compose neuf `stockpilot-publication-<run>-<tentative>`, sur une base de test dédiée au runner, et vérifie frontend, connexion, rôle administrateur, dashboard et déconnexion. Il arrête cette pile après le contrôle ; aucune base locale ni aucun hébergement externe n'est concerné. L'artefact `publication-verification` contient uniquement le résultat sans secret.
 
-Le jeton temporaire `GITHUB_TOKEN` possède `packages: write` uniquement dans le job de publication ; les permissions par défaut du dépôt restent en lecture. Pour télécharger localement un package privé, utiliser un PAT classique doté de `read:packages`, saisir ce PAT à l'invite de `docker login ghcr.io -u R410BB`, puis utiliser `docker pull <image>@<digest>`. Ne jamais placer ce PAT dans Git, une commande enregistrée ou une conversation. Les identifiants Git existants peuvent ne pas inclure ce droit de lecture des packages.
+Les packages privés sont indépendants du dépôt public. Le workflow utilise le secret `GHCR_PUBLISH_TOKEN` de l'environnement protégé `publication`, pour la connexion GHCR et les contrôles API. Il s'agit d'un PAT dédié aux Packages, chiffré avec la clé publique GitHub avant enregistrement ; sa valeur n'est jamais écrite dans le dépôt ni dans les rapports. Le `GITHUB_TOKEN` du workflow conserve uniquement `contents: read`. Le secret Packages n'est disponible qu'après approbation du job de publication. Le renouveler avant son expiration et supprimer l'ancien jeton après remplacement.
+
+Pour télécharger localement un package privé, utiliser un PAT classique doté de `read:packages`, saisir ce PAT à l'invite de `docker login ghcr.io -u R410BB`, puis utiliser `docker pull <image>@<digest>`. Ne jamais placer ce PAT dans Git, une commande enregistrée ou une conversation. Les identifiants Git existants peuvent ne pas inclure ce droit de lecture des packages.
 
 ### État de la première tentative — 6 décembre 2026
 
@@ -20,7 +22,13 @@ La [publication n° 1](https://github.com/R410BB/gestion-stocks-devops/actions/r
 
 Les deux nouveaux packages ont été retirés par le [workflow de retrait ciblé](https://github.com/R410BB/gestion-stocks-devops/actions/runs/47664801035), réussi. Le téléchargement anonyme des deux images a ensuite été contrôlé : HTTP 403. Aucun déploiement applicatif ni aucune modification de base existante n'a été effectué. La cause exacte de la visibilité publique à la création n'est pas confirmée.
 
-Pour poursuivre, créer un PAT classique dédié avec `read:packages` et `write:packages`, puis exécuter `docker login ghcr.io -u R410BB` et saisir le PAT à l'invite masquée. Ne pas transmettre le PAT dans une conversation. Cette authentification permettra de préparer et contrôler les packages privés avant d'y envoyer l'application. Dans chaque package privé, vérifier **Package settings → Manage Actions access** et donner accès au dépôt `R410BB/gestion-stocks-devops`, en conservant la visibilité **Private** et sans hériter de droits publics. Si un package est public, ne pas y pousser l'application : GitHub ne permet pas de le rendre privé après coup. Les accès Packages de l'identifiant Git courant sont insuffisants pour cette préparation ; la publication privée et sa recette restent en attente.
+À la fin de cette première tentative, la publication privée et sa recette restaient en attente d'une authentification Packages. Ce constat décrit cette phase et ne remplace pas les résultats des exécutions ultérieures.
+
+### Reprise avec des packages privés préparés
+
+Après la connexion Docker du propriétaire, les deux packages ont été recréés avec le tag `bootstrap-private`, contenant uniquement une image vide sans application, fichier ni secret. L'API GitHub a confirmé **Private** pour les deux packages et l'accès anonyme a été refusé avant toute publication applicative. Ce tag d'amorçage ne doit jamais être utilisé pour démarrer StockPilot.
+
+Le secret d'environnement décrit ci-dessus permet de publier sans lier les packages au dépôt public ni hériter de ses permissions. Une migration ultérieure vers le `GITHUB_TOKEN` nécessiterait un accès explicite sous **Package settings → Manage Actions access**, en conservant **Private**, puis le retrait du PAT d'environnement. Pour l'état réel de la publication et ses digests, consulter le résumé du dernier workflow réussi et son artefact `publication-verification`.
 
 ## Première mise en service
 

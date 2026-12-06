@@ -1,6 +1,7 @@
 """Verify private GHCR images and start them on a fresh, disposable CI stack.
 
-Requires the workflow's temporary GITHUB_TOKEN; never stores it or prints secrets.
+Requires the protected publication environment's package token in GITHUB_TOKEN;
+never stores it or prints secrets.
 This script does not access the demo, E2E or historical databases.
 """
 import argparse
