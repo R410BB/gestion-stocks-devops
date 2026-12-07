@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from cd.deploy import Deployment, POSTGRES_IMAGE, process_lock
+from cd.deploy import Deployment, POSTGRES_IMAGE, migration_manifest, process_lock
 from cd.trust import (CI_JOBS, OWNER_ID, REPOSITORY, REPOSITORY_ID, Publications,
                       Rejected, Release, SafeRedirect, read_report, validate_images, validate_report)
 
@@ -158,6 +158,7 @@ class ComposeGuardTest(unittest.TestCase):
         services["frontend"]["tmpfs"] = ["/tmp:size=64m,mode=1777", "/var/lib/nginx/tmp:size=32m,mode=1777"]
         services["frontend"]["command"] = ["nginx", "-e", "/dev/stderr", "-g", "daemon off;"]
         services["backend"]["environment"] = {"DB_URL": "jdbc:postgresql://postgres:5432/stockpilot_cd", "DB_USERNAME": "cd_user", "SPRING_PROFILES_ACTIVE": "dev"}
+        services["backend"]["environment"].update({"SPRING_JPA_HIBERNATE_DDL_AUTO": "validate", "SPRING_SQL_INIT_MODE": "never", "SPRING_FLYWAY_LOCATIONS": "classpath:db/migration", "SPRING_FLYWAY_BASELINE_ON_MIGRATE": "false", "SPRING_FLYWAY_CLEAN_DISABLED": "true"})
         services["frontend"]["ports"] = [{"host_ip": "127.0.0.1", "published": "18083", "target": 8080}]
         services["postgres"] = {"image": POSTGRES_IMAGE, "labels": labels.copy(), "environment": {"POSTGRES_DB": "stockpilot_cd", "POSTGRES_USER": "cd_user"}, "volumes": [{"source": "postgres_data", "target": "/var/lib/postgresql/data"}]}
         self.config = {"name": "stockpilot-cd", "services": services, "volumes": {"postgres_data": {"name": "stockpilot-cd_postgres_data"}}, "networks": {"database": {"name": "stockpilot-cd_database", "internal": True}, "application": {"name": "stockpilot-cd_application"}}}
@@ -238,6 +239,20 @@ class RecoveryTest(unittest.TestCase):
 
 
 class LocalControllerTest(unittest.TestCase):
+    def test_unversioned_repeatable_or_java_migration_not_silently_ignored(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            jar = Path(temporary) / "candidate.jar"
+            for extra in (None, "R__repeatable.sql", "V3__JavaMigration.class", "nested/V3__extra.sql"):
+                with zipfile.ZipFile(jar, "w") as archive:
+                    archive.writestr("BOOT-INF/classes/db/migration/V1__initial.sql", "CREATE TABLE example(id bigint);")
+                    if extra:
+                        archive.writestr("BOOT-INF/classes/db/migration/" + extra, "unsupported")
+                if extra:
+                    with self.assertRaises(Rejected):
+                        migration_manifest(jar)
+                else:
+                    self.assertEqual(set(migration_manifest(jar)), {"V1__initial.sql"})
+
     def test_concurrent_operation_refused(self):
         with tempfile.TemporaryDirectory() as temporary:
             with process_lock(Path(temporary)):

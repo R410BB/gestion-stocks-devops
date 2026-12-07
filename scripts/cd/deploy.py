@@ -39,6 +39,20 @@ def write_json(path, value):
     private_write(path, json.dumps(value, ensure_ascii=False, indent=2) + "\n")
 
 
+def migration_manifest(jar):
+    manifest = {}
+    with zipfile.ZipFile(jar) as archive:
+        for entry in archive.infolist():
+            if not entry.filename.startswith("BOOT-INF/classes/db/migration/") or entry.is_dir():
+                continue
+            require(bool(re.fullmatch(r"BOOT-INF/classes/db/migration/V[0-9]+__[A-Za-z0-9_]+\.sql", entry.filename)), "Unsupported migration format; automatic deployment refused")
+            name = entry.filename.rsplit("/", 1)[1]
+            require(entry.file_size <= 1_000_000 and name not in manifest, "Oversized or duplicate migration")
+            manifest[name] = hashlib.sha256(archive.read(entry).replace(b"\r\n", b"\n")).hexdigest()
+    require(bool(manifest) and len(manifest) <= 100, "Expected versioned SQL migrations missing")
+    return manifest
+
+
 @contextmanager
 def process_lock(folder):
     folder.mkdir(parents=True, exist_ok=True)
@@ -185,6 +199,9 @@ class Deployment:
         require(len(ports) == 1 and ports[0]["host_ip"] == "127.0.0.1" and str(ports[0]["published"]) == str(self.port) and ports[0]["target"] == 8080, "Only expected loopback frontend port allowed")
         backend = services["backend"]["environment"]
         require(backend["DB_URL"] == "jdbc:postgresql://postgres:5432/stockpilot_cd" and backend["DB_USERNAME"] == "cd_user" and backend["SPRING_PROFILES_ACTIVE"] == "dev", "Unexpected backend/database configuration")
+        expected_schema = {"SPRING_JPA_HIBERNATE_DDL_AUTO": "validate", "SPRING_SQL_INIT_MODE": "never",
+            "SPRING_FLYWAY_LOCATIONS": "classpath:db/migration", "SPRING_FLYWAY_BASELINE_ON_MIGRATE": "false", "SPRING_FLYWAY_CLEAN_DISABLED": "true"}
+        require(all(backend.get(key) == value for key, value in expected_schema.items()), "Schema safety configuration missing")
         require(backend.get("PORT") == ("18099" if fault else None), "Unexpected backend port override")
         require(set(config["networks"]) == {"database", "application"} and config["networks"]["database"]["internal"] is True, "Unexpected networks")
         for key, network in config["networks"].items():
@@ -195,14 +212,7 @@ class Deployment:
         jar = self.folder / "candidate.jar"
         try:
             self.command(["docker", "cp", container + ":/app/app.jar", str(jar)])
-            manifest = {}
-            with zipfile.ZipFile(jar) as archive:
-                for entry in archive.infolist():
-                    if re.fullmatch(r"BOOT-INF/classes/db/migration/V[0-9]+__[A-Za-z0-9_]+\.sql", entry.filename):
-                        require(entry.file_size <= 1_000_000, "Migration exceeds size limit")
-                        manifest[entry.filename.rsplit("/", 1)[1]] = hashlib.sha256(archive.read(entry).replace(b"\r\n", b"\n")).hexdigest()
-            require(bool(manifest) and len(manifest) <= 100, "Expected versioned SQL migrations missing")
-            return manifest
+            return migration_manifest(jar)
         finally:
             self.command(["docker", "rm", container])
             jar.unlink(missing_ok=True)

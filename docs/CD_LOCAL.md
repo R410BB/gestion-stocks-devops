@@ -97,7 +97,7 @@ Avant chaque remplacement, le contrôleur :
 5. vérifie frontend, CSRF, connexion, dashboard authentifié et déconnexion ;
 6. enregistre la nouvelle version comme courante seulement après réussite.
 
-Les sauvegardes sont dans `.local/stockpilot-cd/backups`. Elles sont locales, non chiffrées par ce script, et ne sont jamais envoyées à GitHub. La comparaison des migrations est volontairement stricte : tout ajout ou changement de SQL bloque l'automatisme. Une évolution de schéma nécessite une procédure séparée sur une copie ; aucune restauration automatique de données n'est tentée.
+Les sauvegardes sont dans `.local/stockpilot-cd/backups`. Elles sont locales, non chiffrées par ce script, et ne sont jamais envoyées à GitHub. La comparaison des migrations est volontairement stricte : tout ajout ou changement de SQL versionné bloque l'automatisme. Les autres formats (scripts répétables, migrations Java ou emplacements imbriqués) sont refusés, jamais ignorés. Le Compose impose Hibernate `validate`, désactive l'initialisation SQL, le baseline et le nettoyage Flyway, et fixe l'emplacement des migrations. Une évolution de schéma nécessite une procédure séparée sur une copie ; aucune restauration automatique de données n'est tentée.
 
 Si le candidat n'est pas sain, les **anciens digests** sont redémarrés automatiquement sur la même base, puis revérifiés. Le candidat est placé en attente pour éviter une boucle de redéploiement. Si le premier déploiement échoue, les services applicatifs sont arrêtés et la nouvelle base est conservée. Si la récupération échoue elle aussi, l'état et les sauvegardes restent disponibles pour intervention ; aucune base n'est effacée.
 
