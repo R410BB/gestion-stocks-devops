@@ -175,8 +175,9 @@ Ces tests créent leurs propres produits de validation dans la base séparée, p
 ## CI/CD
 
 - Validation : audit des secrets et des workflows, tests des garde-fous Python, Maven verify avec PostgreSQL Testcontainers et JaCoCo ; npm ci/lint/test/build/audit ; construction et scan Trivy des images.
-- Publication GHCR privée : workflow manuel avec confirmation PUBLIER, environnement publication protégé et secret GHCR_PUBLISH_TOKEN ; vérification de visibilité, téléchargement et démarrage isolé des images publiées.
-- Aucun déploiement externe automatique vers un hôte non défini.
+- Publication GHCR privée : déclenchée après une CI `push` réussie sur le dernier `main` (ou manuellement avec PUBLIER), avec approbation de l'environnement publication et secret GHCR_PUBLISH_TOKEN ; recette des images par digest.
+- Déploiement continu **local**, sur http://localhost:18083 : agent de lecture GitHub, sauvegarde, contrôles de santé et rollback, dans un projet Compose isolé. Aucun Self-hosted Runner n'est exposé aux workflows du dépôt public.
+- Aucun hébergement externe, tunnel ou achat. Voir [le guide CI/CD local](docs/CD_LOCAL.md) pour l'installation, l'accès, les tests et les limites.
 
 Voir [déploiement et rollback](docs/DEPLOIEMENT.md), [migration et sauvegarde](docs/MIGRATION.md), et le [rapport d'implémentation](docs/RAPPORT_IMPLEMENTATION.md) pour les résultats réellement exécutés.
 
@@ -188,12 +189,13 @@ Voir [déploiement et rollback](docs/DEPLOIEMENT.md), [migration et sauvegarde](
 - frontend/src/pages : connexion, dashboard, produits, mouvements, administration.
 - frontend/src/components : éléments d'interface et tableaux.
 - frontend/src/services : HTTP, CSRF et chargement des données.
-- scripts : validation isolée, inspection, sauvegarde et déploiement manuel.
-- .github/workflows : validation et publication volontaire.
+- scripts : validation isolée, inspection, sauvegarde et contrôleur CD local.
+- compose.cd.yml : déploiement local des seuls digests validés, sans reconstruction.
+- .github/workflows : validation et publication privée approuvée.
 
-## Avant production
+## Portée de la présentation académique
 
-Choisir l'hébergement et le domaine, configurer HTTPS et les secrets, appliquer la procédure de migration sur une copie, valider une restauration, protéger les workflows et branches, vérifier les scans d'images et définir la supervision. Ne pas considérer la génération des fichiers de déploiement comme une mise en production effective.
+La cible du projet est locale : installation de l'agent avec `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/install-local-cd.ps1`, puis déploiement automatique après publication approuvée. L'administrateur CD et son mot de passe généré sont dans `.local/stockpilot-cd/credentials.json`, hors Git. Les environnements existants et la base historique restent séparés. Un hébergement Internet et un domaine ne sont pas requis pour terminer ce module ; les procédures d'exploitation externe sont conservées uniquement comme référence future.
 
 ## Démonstration professionnelle isolée
 

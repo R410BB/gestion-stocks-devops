@@ -1,0 +1,75 @@
+name: stockpilot-cd
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    environment:
+      POSTGRES_DB: stockpilot_cd
+      POSTGRES_USER: cd_user
+      POSTGRES_PASSWORD: ${CD_DB_PASSWORD:?CD private configuration required}
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    networks: [database]
+    labels:
+      io.stockpilot.environment: academic-cd
+      io.stockpilot.installation: ${CD_INSTALLATION_ID:?CD installation required}
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U cd_user -d stockpilot_cd"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    mem_limit: 384m
+    restart: unless-stopped
+  backend:
+    image: ${CD_BACKEND_IMAGE:?Validated backend digest required}
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      DB_URL: jdbc:postgresql://postgres:5432/stockpilot_cd
+      DB_USERNAME: cd_user
+      DB_PASSWORD: ${CD_DB_PASSWORD:?CD private configuration required}
+      BOOTSTRAP_ADMIN_USERNAME: cd-admin
+      BOOTSTRAP_ADMIN_PASSWORD: ${CD_ADMIN_PASSWORD:?CD private configuration required}
+      API_DOCS_ENABLED: 'false'
+      SERVER_SERVLET_SESSION_COOKIE_NAME: STOCKPILOT_CD_SESSION
+    networks: [database, application]
+    depends_on:
+      postgres: {condition: service_healthy}
+    labels:
+      io.stockpilot.environment: academic-cd
+      io.stockpilot.installation: ${CD_INSTALLATION_ID:?CD installation required}
+    read_only: true
+    tmpfs: ["/tmp:size=100m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    stop_grace_period: 30s
+    restart: unless-stopped
+  frontend:
+    image: ${CD_FRONTEND_IMAGE:?Validated frontend digest required}
+    command: [nginx, -e, /dev/stderr, -g, "daemon off;"]
+    ports: ["127.0.0.1:${CD_PORT:?CD local port required}:8080"]
+    networks: [application]
+    depends_on:
+      backend: {condition: service_healthy}
+    labels:
+      io.stockpilot.environment: academic-cd
+      io.stockpilot.installation: ${CD_INSTALLATION_ID:?CD installation required}
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777", "/var/lib/nginx/tmp:size=32m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 96m
+    restart: unless-stopped
+networks:
+  database:
+    internal: true
+    labels:
+      io.stockpilot.environment: academic-cd
+      io.stockpilot.installation: ${CD_INSTALLATION_ID:?CD installation required}
+  application:
+    labels:
+      io.stockpilot.environment: academic-cd
+      io.stockpilot.installation: ${CD_INSTALLATION_ID:?CD installation required}
+volumes:
+  postgres_data:
+    labels:
+      io.stockpilot.environment: academic-cd
+      io.stockpilot.installation: ${CD_INSTALLATION_ID:?CD installation required}

@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Tests des garde-fous de demonstration
+      - name: Tests Python des garde-fous demonstration et CD local
         run: python -m unittest discover -s scripts/tests -v
       - name: Valider les workflows
         run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.7 -color

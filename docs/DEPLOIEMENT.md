@@ -1,10 +1,12 @@
 # Publication, déploiement et reprise
 
+La cible retenue pour le module DevOps est le **déploiement continu local**, décrit dans [CD_LOCAL.md](CD_LOCAL.md). Aucun hébergement Internet n'est prévu. Les sections de mise en service externe ci-dessous sont une référence facultative, hors du périmètre académique.
+
 ## Publication
 
-Le workflow Validation compile et teste le backend sur PostgreSQL Testcontainers, exécute lint/tests/build/audit npm, construit les deux images et lance Trivy sur leurs dépendances système et applicatives. Le workflow Publication manuelle GHCR n'est déclenché par aucun push : il exige workflow_dispatch avec confirmation PUBLIER. Configurer l'environnement GitHub publication avec approbation d'un responsable et protection des branches avant de l'utiliser.
+Le workflow Validation compile et teste le backend sur PostgreSQL Testcontainers, exécute lint/tests/build/audit npm, construit les deux images et lance Trivy sur leurs dépendances système et applicatives. La publication privée se déclenche après une CI `push` réussie sur `main`, avec vérification du dernier SHA et approbation obligatoire de l'environnement `publication`. Le déclenchement manuel `workflow_dispatch` avec confirmation PUBLIER reste disponible. Les PR et forks ne sont pas éligibles.
 
-Les images sont nommées ghcr.io/<organisation>/<depot>-backend:sha-<commit> et frontend:sha-<commit>. Un push ou une pull request déclenche uniquement la validation CI ; la publication reste manuelle. Aucun déploiement distant n'est configuré vers un hôte implicite.
+Les images sont nommées ghcr.io/<organisation>/<depot>-backend:sha-<commit> et frontend:sha-<commit>. Une fois la publication et sa recette réussies, l'agent local déploie automatiquement les digests validés. Aucun déploiement distant n'est configuré vers un hôte implicite.
 
 La publication est réservée à `main`, après la validation complète et l'approbation de l'environnement `publication`. Le propriétaire peut approuver sa propre exécution ; son accès administrateur reste conservé. Les protections de `main` exigent les six jobs CI et interdisent force push et suppression, avec possibilité de dérogation administrateur.
 
