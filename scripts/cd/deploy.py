@@ -15,7 +15,7 @@ import urllib.parse
 import urllib.request
 import uuid
 import zipfile
-from .trust import Rejected, Release, registry_check, require
+from .trust import HIDDEN_PROCESS, Rejected, Release, registry_check, require
 
 POSTGRES_IMAGE = "postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73"
 
@@ -92,6 +92,7 @@ class Deployment:
 
     def command(self, arguments, **kwargs):
         operation = kwargs.pop("operation", " ".join(arguments[:2]))
+        kwargs.setdefault("creationflags", HIDDEN_PROCESS)
         try:
             result = subprocess.run(arguments, cwd=self.workspace, capture_output=True, timeout=kwargs.pop("timeout", 700), **kwargs)
         except (OSError, subprocess.TimeoutExpired):
@@ -227,10 +228,10 @@ class Deployment:
         with path.open("xb") as output:
             if os.name != "nt":
                 path.chmod(0o600)
-            result = subprocess.run(["docker", "exec", ids, "pg_dump", "-U", "cd_user", "-d", "stockpilot_cd", "--format=custom", "--no-owner"], stdout=output, stderr=subprocess.PIPE, timeout=120)
+            result = subprocess.run(["docker", "exec", ids, "pg_dump", "-U", "cd_user", "-d", "stockpilot_cd", "--format=custom", "--no-owner"], stdout=output, stderr=subprocess.PIPE, timeout=120, creationflags=HIDDEN_PROCESS)
         require(result.returncode == 0 and path.stat().st_size > 0, "Pre-deployment backup failed")
         with path.open("rb") as source:
-            result = subprocess.run(["docker", "exec", "-i", ids, "pg_restore", "--list"], stdin=source, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=60)
+            result = subprocess.run(["docker", "exec", "-i", ids, "pg_restore", "--list"], stdin=source, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=60, creationflags=HIDDEN_PROCESS)
         require(result.returncode == 0, "Backup archive validation failed")
         return {"file": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "bytes": path.stat().st_size}
 

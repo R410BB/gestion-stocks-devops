@@ -19,6 +19,7 @@ OWNER_ID = 225077008
 CI_JOBS = {"hygiene", "backend", "frontend", "images (backend)", "images (frontend)", "parcours"}
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")
 REVISION = re.compile(r"[0-9a-f]{40}\Z")
+HIDDEN_PROCESS = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
 
 
 class Rejected(RuntimeError):
@@ -52,7 +53,7 @@ def github_credential(workspace):
         return token
     environment = dict(os.environ, GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never")
     result = subprocess.run(["git", "credential", "fill"], input="protocol=https\nhost=github.com\n\n",
-        capture_output=True, text=True, cwd=workspace, env=environment, timeout=30)
+        capture_output=True, text=True, cwd=workspace, env=environment, timeout=30, creationflags=HIDDEN_PROCESS)
     fields = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
     require(bool(fields.get("password")), "GitHub read authentication unavailable; configure Git Credential Manager or STOCKPILOT_GITHUB_TOKEN")
     return fields["password"]
@@ -66,7 +67,7 @@ def package_credential():
         helper = values.get("credHelpers", {}).get(host) or values.get("credsStore")
         if helper:
             require(bool(re.fullmatch(r"[A-Za-z0-9_-]{1,64}", helper)), "Invalid Docker credential helper")
-            result = subprocess.run(["docker-credential-" + helper, "get"], input=host + "\n", capture_output=True, text=True, timeout=30)
+            result = subprocess.run(["docker-credential-" + helper, "get"], input=host + "\n", capture_output=True, text=True, timeout=30, creationflags=HIDDEN_PROCESS)
             if result.returncode == 0:
                 return json.loads(result.stdout)["Secret"]
         elif values.get("auths", {}).get(host, {}).get("auth"):
