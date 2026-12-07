@@ -46,7 +46,10 @@ def main():
     with process_lock(deployment.folder):
         try:
             deployment.resume()
-            deployment.deploy(baseline)
+            result = deployment.deploy(baseline)
+            if result["event"] == "unchanged":
+                # The previous drill deliberately stopped these services.
+                deployment.start()
             request = session(deployment)
             reference = "CD-ROLLBACK-" + str(candidate.run_id)
             products = request("GET", "/api/produits/page?q=" + reference)["content"]
